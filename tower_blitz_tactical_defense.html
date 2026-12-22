@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TOWER BLITZ // Tactical Defense</title>
+  <style>
+    :root {
+      --bg: #050812;
+      --panel: rgba(8, 13, 28, 0.9);
+      --border: rgba(0, 240, 255, 0.3);
+      --cyan: #00f0ff;
+      --amber: #ff9d00;
+      --violet: #b84dff;
+      --lime: #39ff14;
+      --magenta: #ff2a85;
+      --text: #eaf6ff;
+      --muted: #7f9bb8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Top HUD */
+    #topHud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(8px);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    .pill .lbl {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+    }
+
+    .pill-magenta { border-color: rgba(255, 42, 133, 0.45); color: var(--magenta); }
+    .pill-amber { border-color: rgba(255, 157, 0, 0.45); color: var(--amber); }
+    .pill-cyan { border-color: rgba(0, 240, 255, 0.45); color: var(--cyan); }
+    .pill-lime { border-color: rgba(57, 255, 20, 0.4); color: var(--lime); }
+
+    .ctrl-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(0, 240, 255, 0.15);
+      transform: translateY(-1px);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(0, 240, 255, 0.22);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.35);
+    }
+
+    /* Bottom Build Bar */
+    #bottomBar {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 8px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+      max-width: calc(100vw - 20px);
+      overflow-x: auto;
+    }
+
+    .turret-btn {
+      position: relative;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 8px 12px;
+      min-width: 112px;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .turret-btn:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .turret-btn.selected {
+      background: rgba(0, 240, 255, 0.14);
+      border-color: var(--cyan);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.32);
+    }
+
+    .turret-btn.selected[data-type="splash"] {
+      background: rgba(255, 157, 0, 0.14);
+      border-color: var(--amber);
+      box-shadow: 0 0 16px rgba(255, 157, 0, 0.32);
+    }
+
+    .turret-btn.selected[data-type="cryo"] {
+      background: rgba(184, 77, 255, 0.16);
+      border-color: var(--violet);
+      box-shadow: 0 0 16px rgba(184, 77, 255, 0.35);
+    }
+
+    .turret-btn.cant-afford {
+      opacity: 0.45;
+    }
+
+    .hotkey {
+      position: absolute;
+      top: 5px;
+      left: 6px;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+      padding: 1px 4px;
+    }
+
+    .t-name {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+    }
+
+    .t-cost {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    .bar-divider {
+      width: 1px;
+      height: 40px;
+      background: rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+
+    .wave-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    #nextWaveBtn {
+      background: linear-gradient(135deg, #00f0ff, #0077ff);
+      color: #03101d;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    #nextWaveBtn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 22px rgba(0, 240, 255, 0.65);
+    }
+
+    #autoWaveBtn {
+      font-size: 10px;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    /* Inline Turret Upgrade Panel */
+    #turretPanel {
+      position: fixed;
+      z-index: 25;
+      width: 224px;
+      background: rgba(8, 13, 28, 0.96);
+      border: 1px solid var(--cyan);
+      border-radius: 14px;
+      padding: 12px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 28px rgba(0, 240, 255, 0.25), 0 12px 30px rgba(0, 0, 0, 0.7);
+      display: none;
+    }
+
+    #turretPanel.open {
+      display: block;
+    }
+
+    .tp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .tp-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .tp-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 16px;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+
+    .tp-close:hover { color: #fff; }
+
+    .tp-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+      font-size: 11px;
+    }
+
+    .tp-stat {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 5px 7px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tp-stat span:first-child { color: var(--muted); font-size: 9px; text-transform: uppercase; }
+    .tp-stat span:last-child { font-weight: 800; color: #fff; }
+
+    .tp-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .tp-btn {
+      flex: 1;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 7px 6px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      transition: background 0.12s ease, transform 0.1s ease;
+    }
+
+    .tp-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .tp-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .tp-upgrade {
+      background: linear-gradient(135deg, rgba(57, 255, 20, 0.25), rgba(0, 240, 255, 0.2));
+      border-color: var(--lime);
+      color: var(--lime);
+    }
+
+    .tp-sell {
+      background: rgba(255, 42, 133, 0.16);
+      border-color: rgba(255, 42, 133, 0.55);
+      color: var(--magenta);
+    }
+
+    /* Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at center, rgba(6, 10, 22, 0.7) 0%, rgba(3, 5, 12, 0.92) 100%);
+      backdrop-filter: blur(6px);
+    }
+
+    .overlay.hidden { display: none; }
+
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 32px 26px;
+      text-align: center;
+      box-shadow: 0 0 48px rgba(0, 240, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .title {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, #00f0ff, #ffffff, #ff9d00);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+
+    .ctrl-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 8px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .ctrl-card strong {
+      display: block;
+      color: var(--cyan);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00f0ff, #0077ff);
+      color: #03101d;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 40px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(0, 240, 255, 0.48);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 36px rgba(0, 240, 255, 0.72);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px 0 24px;
+    }
+
+    .stat-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .stat-val {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--cyan);
+    }
+
+    .stat-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .best-badge {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(255, 157, 0, 0.18);
+      border: 1px solid rgba(255, 157, 0, 0.55);
+      color: var(--amber);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .hidden-hud { opacity: 0; pointer-events: none !important; }
+
+    @media (max-width: 640px) {
+      .controls-grid { grid-template-columns: 1fr; }
+      .turret-btn { min-width: 88px; padding: 6px 8px; }
+      .pill { padding: 5px 9px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Top HUD -->
+  <div id="topHud" class="hidden-hud">
+    <div class="hud-group">
+      <div class="pill pill-magenta"><span class="lbl">Lives</span><span id="hudLives">20</span></div>
+      <div class="pill pill-amber"><span class="lbl">Credits</span><span id="hudCredits">160</span></div>
+      <div class="pill pill-cyan"><span class="lbl">Wave</span><span id="hudWave">0</span></div>
+      <div class="pill pill-lime"><span class="lbl">Score</span><span id="hudScore">0</span></div>
+    </div>
+    <div class="hud-group">
+      <button id="speedBtn" class="ctrl-btn" title="Toggle Game Speed">1x</button>
+      <button id="pauseBtn" class="ctrl-btn" title="Pause (P)">⏸</button>
+      <button id="muteBtn" class="ctrl-btn" title="Mute Audio">🔊</button>
+    </div>
+  </div>
+
+  <!-- Bottom Build Bar -->
+  <div id="bottomBar" class="hidden-hud">
+    <button class="turret-btn" data-type="rapid">
+      <span class="hotkey">1</span>
+      <span class="t-name" style="color:var(--cyan);">Rapid</span>
+      <span class="t-cost">⚡ 50</span>
+    </button>
+    <button class="turret-btn" data-type="splash">
+      <span class="hotkey">2</span>
+      <span class="t-name" style="color:var(--amber);">Splash</span>
+      <span class="t-cost">⚡ 80</span>
+    </button>
+    <button class="turret-btn" data-type="cryo">
+      <span class="hotkey">3</span>
+      <span class="t-name" style="color:var(--violet);">Cryo</span>
+      <span class="t-cost">⚡ 65</span>
+    </button>
+
+    <div class="bar-divider"></div>
+
+    <div class="wave-actions">
+      <button id="nextWaveBtn">Next Wave</button>
+      <button id="autoWaveBtn" class="ctrl-btn">Auto: OFF</button>
+    </div>
+  </div>
+
+  <!-- Inline Turret Upgrade / Sell Panel -->
+  <div id="turretPanel">
+    <div class="tp-header">
+      <span id="tpTitle" class="tp-title">Rapid Turret L1</span>
+      <button id="tpClose" class="tp-close">×</button>
+    </div>
+    <div class="tp-stats">
+      <div class="tp-stat"><span>Damage</span><span id="tpDmg">14</span></div>
+      <div class="tp-stat"><span>Range</span><span id="tpRng">130</span></div>
+      <div class="tp-stat"><span>Fire Rate</span><span id="tpRate">3.2/s</span></div>
+      <div class="tp-stat"><span>Target</span><span id="tpTarget">First</span></div>
+    </div>
+    <div class="tp-row">
+      <button id="tpTargetBtn" class="tp-btn">Priority: First</button>
+    </div>
+    <div class="tp-row">
+      <button id="tpUpgradeBtn" class="tp-btn tp-upgrade">Upgrade ⚡45</button>
+      <button id="tpSellBtn" class="tp-btn tp-sell">Sell +35</button>
+    </div>
+  </div>
+
+  <!-- Start Overlay -->
+  <div id="startOverlay" class="overlay">
+    <div class="modal">
+      <div class="title">TOWER BLITZ</div>
+      <div class="subtitle">Tactical Neon Defense</div>
+
+      <div class="controls-grid">
+        <div class="ctrl-card"><strong>1 / 2 / 3</strong>Select Turret<br/>Click tile to build</div>
+        <div class="ctrl-card"><strong>CLICK TURRET</strong>Upgrade (L3), Sell<br/>&amp; Target Priority</div>
+        <div class="ctrl-card"><strong>SPACE / P / ESC</strong>Next Wave Bonus<br/>Pause / Cancel</div>
+      </div>
+
+      <button id="playBtn" class="btn-primary">PLAY</button>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameOverOverlay" class="overlay hidden">
+    <div class="modal">
+      <div class="title" style="background:linear-gradient(90deg,#ff2a85,#ff9d00);-webkit-background-clip:text;background-clip:text;">CORE BREACHED</div>
+      <div id="newBestBadge" class="best-badge" style="display:none;">NEW HIGH SCORE!</div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><div id="statWaves" class="stat-val">0</div><div class="stat-lbl">Waves Cleared</div></div>
+        <div class="stat-box"><div id="statKills" class="stat-val" style="color:var(--magenta);">0</div><div class="stat-lbl">Enemies Defeated</div></div>
+        <div class="stat-box"><div id="statScore" class="stat-val" style="color:var(--lime);">0</div><div class="stat-lbl">Score</div></div>
+        <div class="stat-box"><div id="statBest" class="stat-val" style="color:var(--amber);">0</div><div class="stat-lbl">High Score</div></div>
+      </div>
+
+      <button id="retryBtn" class="btn-primary">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ============================================================
+      // CANVAS & GRID LAYOUT
+      // ============================================================
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const COLS = 20;
+      const ROWS = 12;
+      let W = window.innerWidth;
+      let H = window.innerHeight;
+      let DPR = Math.min(window.devicePixelRatio || 1, 2);
+      let tileSize = 48;
+      let gridX = 0;
+      let gridY = 0;
+
+      // Winding tactical path waypoints in grid coordinates
+      const WAYPOINTS = [
+        { c: 0, r: 2 },
+        { c: 5, r: 2 },
+        { c: 5, r: 9 },
+        { c: 11, r: 9 },
+        { c: 11, r: 2 },
+        { c: 16, r: 2 },
+        { c: 16, r: 8 },
+        { c: 19, r: 8 }
+      ];
+
+      const pathSet = new Set();
+      function buildPathSet() {
+        pathSet.clear();
+        for (let i = 0; i < WAYPOINTS.length - 1; i++) {
+          const a = WAYPOINTS[i];
+          const b = WAYPOINTS[i + 1];
+          const dc = Math.sign(b.c - a.c);
+          const dr = Math.sign(b.r - a.r);
+          let c = a.c, r = a.r;
+          while (c !== b.c || r !== b.r) {
+            pathSet.add(`${c},${r}`);
+            c += dc;
+            r += dr;
+          }
+          pathSet.add(`${b.c},${b.r}`);
+        }
+      }
+      buildPathSet();
+
+      function resize() {
+        W = window.innerWidth;
+        H = window.innerHeight;
+        DPR = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(W * DPR);
+        canvas.height = Math.floor(H * DPR);
+        canvas.style.width = `${W}px`;
+        canvas.style.height = `${H}px`;
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+        const padTop = 64;
+        const padBottom = 96;
+        const padSide = 16;
+        const availW = W - padSide * 2;
+        const availH = H - padTop - padBottom;
+        tileSize = Math.max(22, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+        gridX = Math.floor((W - tileSize * COLS) / 2);
+        gridY = Math.floor(padTop + (availH - tileSize * ROWS) / 2);
+
+        if (selectedTurret) positionTurretPanel(selectedTurret);
+      }
+      window.addEventListener("resize", resize);
+
+      // ============================================================
+      // WEB AUDIO API SYNTH
+      // ============================================================
+      const AudioFX = {
+        ctx: null,
+        muted: false,
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+        toggle() {
+          this.muted = !this.muted;
+          return this.muted;
+        },
+        tone(f1, f2, dur, type = "sine", vol = 0.06) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(Math.max(25, f1), now);
+          if (f1 !== f2) osc.frequency.exponentialRampToValueAtTime(Math.max(25, f2), now + dur);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + dur);
+        },
+        rapid() { this.tone(920, 340, 0.055, "triangle", 0.032); },
+        splash() { this.tone(180, 48, 0.22, "sawtooth", 0.075); },
+        cryo() { this.tone(540, 680, 0.09, "sine", 0.025); },
+        kill() { this.tone(360, 95, 0.11, "sawtooth", 0.035); },
+        build() { this.tone(420, 740, 0.12, "triangle", 0.065); },
+        upgrade() {
+          this.tone(523, 659, 0.11, "triangle", 0.065);
+          setTimeout(() => this.tone(659, 1046, 0.18, "triangle", 0.065), 70);
+        },
+        wave() {
+          this.tone(220, 330, 0.25, "sawtooth", 0.05);
+          setTimeout(() => this.tone(330, 440, 0.35, "sawtooth", 0.05), 140);
+        },
+        leak() {
+          this.tone(240, 120, 0.25, "square", 0.09);
+        }
+      };
+
+      // ============================================================
+      // TURRET DEFINITIONS
+      // ============================================================
+      const TURRET_DEFS = {
+        rapid: {
+          name: "Rapid Turret",
+          color: "#00f0ff",
+          cost: 50,
+          upgradeCosts: [45, 75],
+          dmg: [14, 22, 34],
+          rangeTiles: [3.2, 3.6, 4.1],
+          rate: [3.4, 4.2, 5.2], // shots/sec
+          projSpeed: 560
+        },
+        splash: {
+          name: "Splash Mortar",
+          color: "#ff9d00",
+          cost: 80,
+          upgradeCosts: [65, 105],
+          dmg: [28, 46, 72],
+          rangeTiles: [3.6, 4.0, 4.5],
+          rate: [0.95, 1.15, 1.4],
+          splashTiles: [1.35, 1.6, 1.9],
+          projSpeed: 360
+        },
+        cryo: {
+          name: "Cryo Beam",
+          color: "#b84dff",
+          cost: 65,
+          upgradeCosts: [55, 90],
+          dmg: [9, 15, 24],
+          rangeTiles: [3.1, 3.5, 4.0],
+          rate: [2.2, 2.5, 2.8],
+          slowFactor: [0.4, 0.5, 0.6],
+          slowDur: [1.6, 2.0, 2.4]
+        }
+      };
+
+      const PRIORITIES = ["First", "Strong", "Close"];
+
+      // ============================================================
+      // DOM ELEMENTS
+      // ============================================================
+      const topHud = document.getElementById("topHud");
+      const bottomBar = document.getElementById("bottomBar");
+      const hudLives = document.getElementById("hudLives");
+      const hudCredits = document.getElementById("hudCredits");
+      const hudWave = document.getElementById("hudWave");
+      const hudScore = document.getElementById("hudScore");
+      const speedBtn = document.getElementById("speedBtn");
+      const pauseBtn = document.getElementById("pauseBtn");
+      const muteBtn = document.getElementById("muteBtn");
+      const nextWaveBtn = document.getElementById("nextWaveBtn");
+      const autoWaveBtn = document.getElementById("autoWaveBtn");
+      const turretBtns = Array.from(document.querySelectorAll(".turret-btn"));
+
+      const turretPanel = document.getElementById("turretPanel");
+      const tpTitle = document.getElementById("tpTitle");
+      const tpDmg = document.getElementById("tpDmg");
+      const tpRng = document.getElementById("tpRng");
+      const tpRate = document.getElementById("tpRate");
+      const tpTarget = document.getElementById("tpTarget");
+      const tpTargetBtn = document.getElementById("tpTargetBtn");
+      const tpUpgradeBtn = document.getElementById("tpUpgradeBtn");
+      const tpSellBtn = document.getElementById("tpSellBtn");
+
+      const startOverlay = document.getElementById("startOverlay");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+      const statWaves = document.getElementById("statWaves");
+      const statKills = document.getElementById("statKills");
+      const statScore = document.getElementById("statScore");
+      const statBest = document.getElementById("statBest");
+      const newBestBadge = document.getElementById("newBestBadge");
+
+      // ============================================================
+      // GAME STATE
+      // ============================================================
+      const BEST_KEY = "tower_blitz_high_score_v1";
+      let highScore = parseInt(localStorage.getItem(BEST_KEY) || "0", 10) || 0;
+
+      const state = {
+        mode: "start", // start | playing | paused | gameover
+        lives: 20,
+        credits: 160,
+        wave: 0,
+        score: 0,
+        kills: 0,
+        speedMult: 1,
+        autoWave: false,
+        autoTimer: 0,
+        waveActive: false,
+        spawnQueue: [],
+        spawnTimer: 0,
+        selectedBuild: "rapid",
+        hoverCell: null,
+        shakeTime: 0,
+        shakeMag: 0,
+        time: 0,
+        lastFrame: performance.now()
+      };
+
+      let turrets = [];
+      let enemies = [];
+      let projectiles = [];
+      let beams = [];
+      let shockwaves = [];
+      let particles = [];
+      let floatTexts = [];
+      let selectedTurret = null;
+
+      function startGame() {
+        AudioFX.init();
+        resize();
+        state.mode = "playing";
+        state.lives = 20;
+        state.credits = 160;
+        state.wave = 0;
+        state.score = 0;
+        state.kills = 0;
+        state.speedMult = 1;
+        state.autoWave = false;
+        state.autoTimer = 0;
+        state.waveActive = false;
+        state.spawnQueue = [];
+        state.spawnTimer = 0;
+        state.selectedBuild = "rapid";
+        state.shakeTime = 0;
+        state.shakeMag = 0;
+
+        turrets = [];
+        enemies = [];
+        projectiles = [];
+        beams = [];
+        shockwaves = [];
+        particles = [];
+        floatTexts = [];
+        selectedTurret = null;
+        turretPanel.classList.remove("open");
+
+        speedBtn.textContent = "1x";
+        speedBtn.classList.remove("active");
+        pauseBtn.textContent = "⏸";
+        autoWaveBtn.textContent = "Auto: OFF";
+        autoWaveBtn.classList.remove("active");
+
+        startOverlay.classList.add("hidden");
+        gameOverOverlay.classList.add("hidden");
+        topHud.classList.remove("hidden-hud");
+        bottomBar.classList.remove("hidden-hud");
+
+        updateBuildButtons();
+        updateHUD();
+        state.lastFrame = performance.now();
+      }
+
+      // ============================================================
+      // WAVE SPAWNER
+      // ============================================================
+      function sendNextWave(isEarlyBonus = false) {
+        if (state.mode !== "playing") return;
+        if (state.waveActive && !isEarlyBonus) return;
+
+        if (state.waveActive && isEarlyBonus) {
+          const bonus = 20 + state.wave * 5;
+          state.credits += bonus;
+          state.score += bonus * 2;
+          spawnFloat(W / 2, gridY + 24, `EARLY +⚡${bonus}`, "#39ff14");
+        }
+
+        state.wave += 1;
+        state.waveActive = true;
+        AudioFX.wave();
+
+        const w = state.wave;
+        const hpScale = Math.pow(1.22, w - 1);
+        const count = 7 + w * 2;
+        const queue = [];
+
+        for (let i = 0; i < count; i++) {
+          let type = "soldier";
+          const r = Math.random();
+          if (w >= 3 && r > 0.78) type = "tank";
+          else if (r < 0.42) type = "scout";
+          queue.push({ type, hpScale });
+        }
+
+        if (w % 5 === 0) {
+          queue.push({ type: "boss", hpScale: hpScale * 1.15 });
+        }
+
+        state.spawnQueue.push(...queue);
+        state.spawnTimer = 0.25;
+        updateHUD();
+      }
+
+      function spawnEnemy(type, hpScale) {
+        const defs = {
+          scout:   { hp: 42,  speed: 1.95, reward: 10, score: 25,  r: 0.27, color: "#ff2a85" },
+          soldier: { hp: 78,  speed: 1.35, reward: 14, score: 40,  r: 0.31, color: "#00e1ff" },
+          tank:    { hp: 185, speed: 0.9,  reward: 24, score: 75,  r: 0.36, color: "#ff9d00" },
+          boss:    { hp: 620, speed: 0.68, reward: 85, score: 300, r: 0.44, color: "#ff2a2a" }
+        };
+        const d = defs[type];
+        const start = WAYPOINTS[0];
+        enemies.push({
+          type,
+          c: start.c,
+          r: start.r,
+          wpIndex: 1,
+          distTraveled: 0,
+          hp: Math.round(d.hp * hpScale),
+          maxHp: Math.round(d.hp * hpScale),
+          speed: d.speed, // tiles per second
+          reward: d.reward,
+          scoreVal: d.score,
+          radiusFactor: d.r,
+          color: d.color,
+          hitFlash: 0,
+          slowTimer: 0,
+          slowFactor: 0
+        });
+      }
+
+      // ============================================================
+      // HELPERS
+      // ============================================================
+      function cellToPx(c, r) {
+        return {
+          x: gridX + (c + 0.5) * tileSize,
+          y: gridY + (r + 0.5) * tileSize
+        };
+      }
+
+      function pxToCell(px, py) {
+        const c = Math.floor((px - gridX) / tileSize);
+        const r = Math.floor((py - gridY) / tileSize);
+        if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return null;
+        return { c, r };
+      }
+
+      function getTurretAt(c, r) {
+        return turrets.find((t) => t.c === c && t.r === r) || null;
+      }
+
+      function spawnBurst(x, y, color, count = 10, maxSpd = 140) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * maxSpd;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            size: 2 + Math.random() * 3,
+            color,
+            life: 0.25 + Math.random() * 0.3,
+            maxLife: 0.55
+          });
+        }
+      }
+
+      function spawnFloat(x, y, text, color = "#ffffff") {
+        floatTexts.push({ x, y, vy: -42, text, color, life: 0.7, maxLife: 0.7 });
+      }
+
+      function addShake(mag, dur) {
+        state.shakeMag = Math.max(state.shakeMag, mag);
+        state.shakeTime = Math.max(state.shakeTime, dur);
+      }
+
+      function updateHUD() {
+        hudLives.textContent = String(state.lives);
+        hudCredits.textContent = String(state.credits);
+        hudWave.textContent = String(state.wave);
+        hudScore.textContent = String(state.score);
+        nextWaveBtn.textContent = state.waveActive ? "Send Early" : "Next Wave";
+        updateBuildButtons();
+      }
+
+      function updateBuildButtons() {
+        turretBtns.forEach((btn) => {
+          const type = btn.dataset.type;
+          const def = TURRET_DEFS[type];
+          btn.classList.toggle("selected", state.selectedBuild === type);
+          btn.classList.toggle("cant-afford", state.credits < def.cost);
+        });
+      }
+
+      // ============================================================
+      // TURRET SELECTION & UPGRADE PANEL
+      // ============================================================
+      function openTurretPanel(t) {
+        selectedTurret = t;
+        state.selectedBuild = null;
+        updateBuildButtons();
+
+        const def = TURRET_DEFS[t.type];
+        const lvlIdx = t.level - 1;
+        tpTitle.textContent = `${def.name} L${t.level}`;
+        tpTitle.style.color = def.color;
+        tpDmg.textContent = String(def.dmg[lvlIdx]);
+        tpRng.textContent = `${def.rangeTiles[lvlIdx].toFixed(1)}t`;
+        tpRate.textContent = `${def.rate[lvlIdx].toFixed(1)}/s`;
+        tpTarget.textContent = t.priority;
+        tpTargetBtn.textContent = `Priority: ${t.priority}`;
+
+        if (t.level >= 3) {
+          tpUpgradeBtn.textContent = "MAX LEVEL";
+          tpUpgradeBtn.disabled = true;
+        } else {
+          const upCost = def.upgradeCosts[lvlIdx];
+          tpUpgradeBtn.textContent = `Upgrade ⚡${upCost}`;
+          tpUpgradeBtn.disabled = state.credits < upCost;
+        }
+
+        const sellVal = Math.round(t.totalSpent * 0.7);
+        tpSellBtn.textContent = `Sell +${sellVal}`;
+
+        turretPanel.style.borderColor = def.color;
+        turretPanel.classList.add("open");
+        positionTurretPanel(t);
+      }
+
+      function positionTurretPanel(t) {
+        const pos = cellToPx(t.c, t.r);
+        let left = pos.x + tileSize * 0.8;
+        let top = pos.y - 80;
+        if (left + 230 > W) left = pos.x - tileSize * 0.8 - 224;
+        if (top < 66) top = 66;
+        if (top + 190 > H - 96) top = H - 286;
+        turretPanel.style.left = `${Math.max(10, left)}px`;
+        turretPanel.style.top = `${Math.max(66, top)}px`;
+      }
+
+      function closeTurretPanel() {
+        selectedTurret = null;
+        turretPanel.classList.remove("open");
+      }
+
+      document.getElementById("tpClose").addEventListener("click", closeTurretPanel);
+
+      tpTargetBtn.addEventListener("click", () => {
+        if (!selectedTurret) return;
+        const idx = (PRIORITIES.indexOf(selectedTurret.priority) + 1) % PRIORITIES.length;
+        selectedTurret.priority = PRIORITIES[idx];
+        openTurretPanel(selectedTurret);
+      });
+
+      tpUpgradeBtn.addEventListener("click", () => {
+        if (!selectedTurret || selectedTurret.level >= 3) return;
+        const def = TURRET_DEFS[selectedTurret.type];
+        const cost = def.upgradeCosts[selectedTurret.level - 1];
+        if (state.credits < cost) return;
+        state.credits -= cost;
+        selectedTurret.totalSpent += cost;
+        selectedTurret.level += 1;
+        AudioFX.upgrade();
+        const pos = cellToPx(selectedTurret.c, selectedTurret.r);
+        spawnBurst(pos.x, pos.y, def.color, 18, 170);
+        spawnFloat(pos.x, pos.y - 18, `L${selectedTurret.level}!`, "#39ff14");
+        openTurretPanel(selectedTurret);
+        updateHUD();
+      });
+
+      tpSellBtn.addEventListener("click", () => {
+        if (!selectedTurret) return;
+        const refund = Math.round(selectedTurret.totalSpent * 0.7);
+        state.credits += refund;
+        const pos = cellToPx(selectedTurret.c, selectedTurret.r);
+        spawnBurst(pos.x, pos.y, "#ff2a85", 14, 150);
+        spawnFloat(pos.x, pos.y - 12, `+⚡${refund}`, "#ff9d00");
+        turrets = turrets.filter((t) => t !== selectedTurret);
+        closeTurretPanel();
+        updateHUD();
+      });
+
+      // ============================================================
+      // INPUT EVENTS
+      // ============================================================
+      turretBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          AudioFX.init();
+          closeTurretPanel();
+          state.selectedBuild = btn.dataset.type;
+          updateBuildButtons();
+        });
+      });
+
+      nextWaveBtn.addEventListener("click", () => {
+        AudioFX.init();
+        sendNextWave(state.waveActive);
+      });
+
+      autoWaveBtn.addEventListener("click", () => {
+        state.autoWave = !state.autoWave;
+        autoWaveBtn.textContent = state.autoWave ? "Auto: ON" : "Auto: OFF";
+        autoWaveBtn.classList.toggle("active", state.autoWave);
+      });
+
+      speedBtn.addEventListener("click", () => {
+        state.speedMult = state.speedMult === 1 ? 2 : 1;
+        speedBtn.textContent = `${state.speedMult}x`;
+        speedBtn.classList.toggle("active", state.speedMult === 2);
+      });
+
+      pauseBtn.addEventListener("click", togglePause);
+      muteBtn.addEventListener("click", () => {
+        AudioFX.init();
+        muteBtn.textContent = AudioFX.toggle() ? "🔇" : "🔊";
+      });
+
+      document.getElementById("playBtn").addEventListener("click", startGame);
+      document.getElementById("retryBtn").addEventListener("click", startGame);
+
+      function togglePause() {
+        if (state.mode === "playing") {
+          state.mode = "paused";
+          pauseBtn.textContent = "▶";
+        } else if (state.mode === "paused") {
+          state.mode = "playing";
+          pauseBtn.textContent = "⏸";
+          state.lastFrame = performance.now();
+        }
+      }
+
+      window.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "1") { closeTurretPanel(); state.selectedBuild = "rapid"; updateBuildButtons(); }
+        else if (k === "2") { closeTurretPanel(); state.selectedBuild = "splash"; updateBuildButtons(); }
+        else if (k === "3") { closeTurretPanel(); state.selectedBuild = "cryo"; updateBuildButtons(); }
+        else if (k === "escape") { closeTurretPanel(); state.selectedBuild = null; updateBuildButtons(); }
+        else if (k === "p") { togglePause(); }
+        else if (k === " " && state.mode === "playing") {
+          e.preventDefault();
+          sendNextWave(state.waveActive);
+        }
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        state.hoverCell = pxToCell(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        state.hoverCell = null;
+      });
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (state.mode !== "playing") return;
+        AudioFX.init();
+        const cell = pxToCell(e.clientX, e.clientY);
+        if (!cell) {
+          closeTurretPanel();
+          return;
+        }
+
+        const existing = getTurretAt(cell.c, cell.r);
+        if (existing) {
+          openTurretPanel(existing);
+          return;
+        }
+
+        if (selectedTurret) {
+          closeTurretPanel();
+          return;
+        }
+
+        if (!state.selectedBuild) return;
+        if (pathSet.has(`${cell.c},${cell.r}`)) return;
+
+        const def = TURRET_DEFS[state.selectedBuild];
+        if (state.credits < def.cost) return;
+
+        state.credits -= def.cost;
+        const t = {
+          type: state.selectedBuild,
+          c: cell.c,
+          r: cell.r,
+          level: 1,
+          totalSpent: def.cost,
+          angle: 0,
+          cooldown: 0,
+          priority: "First"
+        };
+        turrets.push(t);
+        AudioFX.build();
+        const pos = cellToPx(cell.c, cell.r);
+        spawnBurst(pos.x, pos.y, def.color, 14, 140);
+        updateHUD();
+      });
+
+      // ============================================================
+      // UPDATE LOOP
+      // ============================================================
+      function findTarget(t, rangePx) {
+        const tPos = cellToPx(t.c, t.r);
+        let best = null;
+        let bestVal = t.priority === "Close" ? Infinity : -Infinity;
+
+        for (const e of enemies) {
+          const ePos = cellToPx(e.c, e.r);
+          const dist = Math.hypot(ePos.x - tPos.x, ePos.y - tPos.y);
+          if (dist > rangePx) continue;
+
+          if (t.priority === "First" && e.distTraveled > bestVal) {
+            bestVal = e.distTraveled;
+            best = e;
+          } else if (t.priority === "Strong" && e.hp > bestVal) {
+            bestVal = e.hp;
+            best = e;
+          } else if (t.priority === "Close" && dist < bestVal) {
+            bestVal = dist;
+            best = e;
+          }
+        }
+        return best;
+      }
+
+      function damageEnemy(e, dmg, color = "#ffffff") {
+        if (e.hp <= 0) return;
+        e.hp -= dmg;
+        e.hitFlash = 0.08;
+        const pos = cellToPx(e.c, e.r);
+        spawnFloat(pos.x + (Math.random() - 0.5) * 10, pos.y - 12, String(Math.round(dmg)), color);
+
+        if (e.hp <= 0) {
+          AudioFX.kill();
+          state.kills += 1;
+          state.credits += e.reward;
+          state.score += e.scoreVal;
+          spawnBurst(pos.x, pos.y, e.color, e.type === "boss" ? 28 : 12, e.type === "boss" ? 240 : 150);
+          spawnFloat(pos.x, pos.y - 24, `+⚡${e.reward}`, "#ff9d00");
+          if (e.type === "boss") addShake(10, 0.28);
+          updateHUD();
+        }
+      }
+
+      function update(rawDt) {
+        const dt = rawDt * state.speedMult;
+        state.time += dt;
+        if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - rawDt);
+
+        // Spawning enemies
+        if (state.spawnQueue.length > 0) {
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            const next = state.spawnQueue.shift();
+            spawnEnemy(next.type, next.hpScale);
+            state.spawnTimer = Math.max(0.28, 0.72 - state.wave * 0.02);
+          }
+        } else if (state.waveActive && enemies.length === 0) {
+          state.waveActive = false;
+          const waveBonus = 25 + state.wave * 8;
+          state.credits += waveBonus;
+          state.score += waveBonus * 3;
+          spawnFloat(W / 2, gridY + 26, `WAVE ${state.wave} CLEAR +⚡${waveBonus}`, "#39ff14");
+          if (state.autoWave) state.autoTimer = 1.6;
+          updateHUD();
+        }
+
+        if (!state.waveActive && state.autoWave && state.autoTimer > 0) {
+          state.autoTimer -= rawDt;
+          if (state.autoTimer <= 0) sendNextWave(false);
+        }
+
+        // Update enemies along path
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (e.hp <= 0) {
+            enemies.splice(i, 1);
+            continue;
+          }
+          if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+          if (e.slowTimer > 0) {
+            e.slowTimer -= dt;
+            if (e.slowTimer <= 0) e.slowFactor = 0;
+          }
+
+          const wp = WAYPOINTS[e.wpIndex];
+          const dc = wp.c - e.c;
+          const dr = wp.r - e.r;
+          const dist = Math.hypot(dc, dr);
+          const step = e.speed * (1 - e.slowFactor) * dt;
+
+          if (step >= dist) {
+            e.c = wp.c;
+            e.r = wp.r;
+            e.distTraveled += dist;
+            e.wpIndex += 1;
+            if (e.wpIndex >= WAYPOINTS.length) {
+              // Enemy reached core
+              const leakDmg = e.type === "boss" ? 5 : 1;
+              state.lives = Math.max(0, state.lives - leakDmg);
+              AudioFX.leak();
+              addShake(9, 0.22);
+              const corePos = cellToPx(wp.c, wp.r);
+              spawnBurst(corePos.x, corePos.y, "#ff2a85", 16, 190);
+              enemies.splice(i, 1);
+              updateHUD();
+              if (state.lives <= 0) {
+                triggerGameOver();
+                return;
+              }
+            }
+          } else {
+            e.c += (dc / dist) * step;
+            e.r += (dr / dist) * step;
+            e.distTraveled += step;
+          }
+        }
+
+        // Update turrets
+        for (const t of turrets) {
+          const def = TURRET_DEFS[t.type];
+          const lvl = t.level - 1;
+          const rangePx = def.rangeTiles[lvl] * tileSize;
+          if (t.cooldown > 0) t.cooldown -= dt;
+
+          const target = findTarget(t, rangePx);
+          if (target) {
+            const tPos = cellToPx(t.c, t.r);
+            const ePos = cellToPx(target.c, target.r);
+            t.angle = Math.atan2(ePos.y - tPos.y, ePos.x - tPos.x);
+
+            if (t.cooldown <= 0) {
+              t.cooldown = 1 / def.rate[lvl];
+              if (t.type === "rapid") {
+                AudioFX.rapid();
+                projectiles.push({
+                  type: "rapid",
+                  x: tPos.x + Math.cos(t.angle) * (tileSize * 0.35),
+                  y: tPos.y + Math.sin(t.angle) * (tileSize * 0.35),
+                  tx: ePos.x, ty: ePos.y,
+                  target,
+                  speed: def.projSpeed,
+                  dmg: def.dmg[lvl],
+                  color: def.color
+                });
+              } else if (t.type === "splash") {
+                AudioFX.splash();
+                projectiles.push({
+                  type: "splash",
+                  x: tPos.x + Math.cos(t.angle) * (tileSize * 0.32),
+                  y: tPos.y + Math.sin(t.angle) * (tileSize * 0.32),
+                  tx: ePos.x, ty: ePos.y,
+                  speed: def.projSpeed,
+                  dmg: def.dmg[lvl],
+                  splashPx: def.splashTiles[lvl] * tileSize,
+                  color: def.color
+                });
+              } else if (t.type === "cryo") {
+                AudioFX.cryo();
+                target.slowFactor = Math.max(target.slowFactor, def.slowFactor[lvl]);
+                target.slowTimer = Math.max(target.slowTimer, def.slowDur[lvl]);
+                damageEnemy(target, def.dmg[lvl], "#d79dff");
+                beams.push({ x1: tPos.x, y1: tPos.y, x2: ePos.x, y2: ePos.y, life: 0.16, maxLife: 0.16 });
+              }
+            }
+          }
+        }
+
+        // Update projectiles
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          if (p.type === "rapid" && p.target && p.target.hp > 0) {
+            const ep = cellToPx(p.target.c, p.target.r);
+            p.tx = ep.x;
+            p.ty = ep.y;
+          }
+          const dx = p.tx - p.x;
+          const dy = p.ty - p.y;
+          const dist = Math.hypot(dx, dy);
+          const step = p.speed * dt;
+
+          if (step >= dist) {
+            if (p.type === "rapid") {
+              if (p.target && p.target.hp > 0) damageEnemy(p.target, p.dmg, p.color);
+              spawnBurst(p.tx, p.ty, p.color, 5, 90);
+            } else if (p.type === "splash") {
+              shockwaves.push({ x: p.tx, y: p.ty, r: 8, maxR: p.splashPx, life: 0.28, maxLife: 0.28, color: p.color });
+              spawnBurst(p.tx, p.ty, p.color, 14, 160);
+              for (const e of enemies) {
+                const ep = cellToPx(e.c, e.r);
+                if (Math.hypot(ep.x - p.tx, ep.y - p.ty) <= p.splashPx) {
+                  damageEnemy(e, p.dmg, p.color);
+                }
+              }
+            }
+            projectiles.splice(i, 1);
+          } else {
+            p.x += (dx / dist) * step;
+            p.y += (dy / dist) * step;
+          }
+        }
+
+        // Beams, shockwaves, particles, float texts
+        for (let i = beams.length - 1; i >= 0; i--) {
+          beams[i].life -= dt;
+          if (beams[i].life <= 0) beams.splice(i, 1);
+        }
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.life -= dt;
+          sw.r = sw.maxR * (1 - sw.life / sw.maxLife);
+          if (sw.life <= 0) shockwaves.splice(i, 1);
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = floatTexts.length - 1; i >= 0; i--) {
+          const ft = floatTexts[i];
+          ft.y += ft.vy * rawDt;
+          ft.life -= rawDt;
+          if (ft.life <= 0) floatTexts.splice(i, 1);
+        }
+      }
+
+      function triggerGameOver() {
+        state.mode = "gameover";
+        closeTurretPanel();
+        topHud.classList.add("hidden-hud");
+        bottomBar.classList.add("hidden-hud");
+
+        const wavesCleared = Math.max(0, state.wave - (state.waveActive ? 1 : 0));
+        const isNewBest = state.score > highScore;
+        if (isNewBest) {
+          highScore = state.score;
+          localStorage.setItem(BEST_KEY, String(highScore));
+        }
+
+        statWaves.textContent = String(wavesCleared);
+        statKills.textContent = String(state.kills);
+        statScore.textContent = String(state.score);
+        statBest.textContent = String(highScore);
+        newBestBadge.style.display = isNewBest ? "inline-block" : "none";
+        gameOverOverlay.classList.remove("hidden");
+      }
+
+      // ============================================================
+      // RENDER LOOP
+      // ============================================================
+      function render() {
+        ctx.fillStyle = "#050812";
+        ctx.fillRect(0, 0, W, H);
+
+        let sx = 0, sy = 0;
+        if (state.shakeTime > 0) {
+          sx = (Math.random() - 0.5) * state.shakeMag * 2;
+          sy = (Math.random() - 0.5) * state.shakeMag * 2;
+        }
+
+        ctx.save();
+        ctx.translate(sx, sy);
+
+        // Tactical Grid
+        ctx.fillStyle = "#080f20";
+        ctx.fillRect(gridX, gridY, COLS * tileSize, ROWS * tileSize);
+
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.08)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let c = 0; c <= COLS; c++) {
+          const x = gridX + c * tileSize;
+          ctx.moveTo(x, gridY);
+          ctx.lineTo(x, gridY + ROWS * tileSize);
+        }
+        for (let r = 0; r <= ROWS; r++) {
+          const y = gridY + r * tileSize;
+          ctx.moveTo(gridX, y);
+          ctx.lineTo(gridX + COLS * tileSize, y);
+        }
+        ctx.stroke();
+
+        // Winding Glowing Path
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        WAYPOINTS.forEach((wp, i) => {
+          const p = cellToPx(wp.c, wp.r);
+          if (i === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.14)";
+        ctx.lineWidth = tileSize * 0.78;
+        ctx.stroke();
+        ctx.strokeStyle = "rgba(0, 240, 255, 0.36)";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = "#00f0ff";
+        ctx.shadowBlur = 12;
+        ctx.stroke();
+        ctx.restore();
+
+        // Spawn & Core Portals
+        const sp = cellToPx(WAYPOINTS[0].c, WAYPOINTS[0].r);
+        const cp = cellToPx(WAYPOINTS[WAYPOINTS.length - 1].c, WAYPOINTS[WAYPOINTS.length - 1].r);
+        drawPortal(sp.x, sp.y, "#ff2a85", "IN");
+        drawPortal(cp.x, cp.y, "#39ff14", "CORE");
+
+        // Hover placement preview
+        if (state.mode === "playing" && state.hoverCell && state.selectedBuild && !selectedTurret) {
+          const { c, r } = state.hoverCell;
+          const pos = cellToPx(c, r);
+          const def = TURRET_DEFS[state.selectedBuild];
+          const blocked = pathSet.has(`${c},${r}`) || !!getTurretAt(c, r) || state.credits < def.cost;
+          const color = blocked ? "#ff2a85" : def.color;
+
+          ctx.save();
+          ctx.fillStyle = blocked ? "rgba(255,42,133,0.18)" : "rgba(0,240,255,0.12)";
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2;
+          ctx.fillRect(gridX + c * tileSize, gridY + r * tileSize, tileSize, tileSize);
+          ctx.strokeRect(gridX + c * tileSize, gridY + r * tileSize, tileSize, tileSize);
+
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, def.rangeTiles[0] * tileSize, 0, Math.PI * 2);
+          ctx.strokeStyle = color;
+          ctx.globalAlpha = 0.45;
+          ctx.setLineDash([6, 5]);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Selected turret range ring
+        if (selectedTurret) {
+          const def = TURRET_DEFS[selectedTurret.type];
+          const pos = cellToPx(selectedTurret.c, selectedTurret.r);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, def.rangeTiles[selectedTurret.level - 1] * tileSize, 0, Math.PI * 2);
+          ctx.strokeStyle = def.color;
+          ctx.fillStyle = "rgba(0, 240, 255, 0.06)";
+          ctx.lineWidth = 2;
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Turrets
+        for (const t of turrets) {
+          const def = TURRET_DEFS[t.type];
+          const pos = cellToPx(t.c, t.r);
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+
+          // Base plate
+          ctx.fillStyle = "#101a30";
+          ctx.strokeStyle = def.color;
+          ctx.lineWidth = 2 + (t.level - 1) * 0.7;
+          ctx.beginPath();
+          ctx.roundRect(-tileSize * 0.36, -tileSize * 0.36, tileSize * 0.72, tileSize * 0.72, 7);
+          ctx.fill();
+          ctx.stroke();
+
+          // Level pips
+          for (let l = 0; l < t.level; l++) {
+            ctx.fillStyle = "#39ff14";
+            ctx.beginPath();
+            ctx.arc(-tileSize * 0.2 + l * (tileSize * 0.2), tileSize * 0.26, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Rotating barrel/head
+          ctx.rotate(t.angle);
+          ctx.fillStyle = def.color;
+          ctx.shadowColor = def.color;
+          ctx.shadowBlur = 12;
+          if (t.type === "rapid") {
+            ctx.fillRect(0, -5, tileSize * 0.38, 3.5);
+            ctx.fillRect(0, 1.5, tileSize * 0.38, 3.5);
+            ctx.beginPath();
+            ctx.arc(0, 0, tileSize * 0.16, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (t.type === "splash") {
+            ctx.fillRect(-3, -6, tileSize * 0.36, 12);
+            ctx.beginPath();
+            ctx.arc(0, 0, tileSize * 0.21, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(tileSize * 0.32, 0);
+            ctx.lineTo(-tileSize * 0.16, -tileSize * 0.18);
+            ctx.lineTo(-tileSize * 0.16, tileSize * 0.18);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // Enemies
+        for (const e of enemies) {
+          const pos = cellToPx(e.c, e.r);
+          const r = tileSize * e.radiusFactor;
+          ctx.save();
+          ctx.translate(pos.x, pos.y);
+          const col = e.hitFlash > 0 ? "#ffffff" : e.slowTimer > 0 ? "#8ce8ff" : e.color;
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = e.type === "boss" ? 20 : 10;
+
+          if (e.type === "scout") {
+            ctx.beginPath();
+            ctx.moveTo(r, 0);
+            ctx.lineTo(-r, -r * 0.8);
+            ctx.lineTo(-r, r * 0.8);
+            ctx.closePath();
+            ctx.fill();
+          } else if (e.type === "soldier") {
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (e.type === "tank") {
+            ctx.beginPath();
+            for (let k = 0; k < 6; k++) {
+              const a = (k * Math.PI) / 3;
+              const px = Math.cos(a) * r;
+              const py = Math.sin(a) * r;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.rotate(state.time * 0.9);
+            ctx.beginPath();
+            for (let k = 0; k < 8; k++) {
+              const a = (k * Math.PI) / 4;
+              const px = Math.cos(a) * r;
+              const py = Math.sin(a) * r;
+              if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Health bar
+          if (e.hp < e.maxHp) {
+            const bw = Math.max(22, r * 2.1);
+            const pct = Math.max(0, e.hp / e.maxHp);
+            ctx.fillStyle = "rgba(0,0,0,0.65)";
+            ctx.fillRect(pos.x - bw / 2, pos.y - r - 9, bw, 4);
+            ctx.fillStyle = pct > 0.45 ? "#39ff14" : "#ff2a85";
+            ctx.fillRect(pos.x - bw / 2, pos.y - r - 9, bw * pct, 4);
+          }
+        }
+
+        // Cryo beams
+        for (const b of beams) {
+          ctx.save();
+          ctx.globalAlpha = b.life / b.maxLife;
+          ctx.strokeStyle = "#d07aff";
+          ctx.lineWidth = 4;
+          ctx.shadowColor = "#b84dff";
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(b.x1, b.y1);
+          ctx.lineTo(b.x2, b.y2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Projectiles
+        for (const p of projectiles) {
+          ctx.save();
+          ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.type === "splash" ? 5.5 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Shockwaves
+        for (const sw of shockwaves) {
+          ctx.save();
+          ctx.globalAlpha = sw.life / sw.maxLife;
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Particles
+        for (const pt of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+          ctx.restore();
+        }
+
+        // Floating numbers
+        ctx.font = "800 12px Inter, sans-serif";
+        ctx.textAlign = "center";
+        for (const ft of floatTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      function drawPortal(x, y, color, label) {
+        ctx.save();
+        ctx.translate(x, y);
+        const pulse = 1 + Math.sin(state.time * 4) * 0.1;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.lineWidth = 3;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, tileSize * 0.34 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = color;
+        ctx.font = `900 ${Math.max(8, tileSize * 0.2)}px Inter, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, 0, 1);
+        ctx.restore();
+      }
+
+      // ============================================================
+      // MAIN LOOP
+      // ============================================================
+      function loop(now) {
+        const dt = Math.min(0.05, (now - state.lastFrame) / 1000);
+        state.lastFrame = now;
+
+        if (state.mode === "playing") update(dt);
+        else state.time += dt;
+
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      resize();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
